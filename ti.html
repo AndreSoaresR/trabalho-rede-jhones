@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Radar — Modo TI (Wireshark / tshark)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #121b2f;
+      --card-hover: #182541;
+      --border: #22304d;
+      --text: #e5edf7;
+      --muted: #93a4be;
+      --pc: #38bdf8;
+      --mobile: #a78bfa;
+      --infra: #34d399;
+      --other: #fbbf24;
+      --danger: #f87171;
+      --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 24px 56px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-tag {
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .brand h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.82rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--infra); }
+    .dot.busy { background: var(--pc); animation: pulse 1s infinite; }
+    .dot.warn { background: var(--other); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 9px;
+      background: #1a2744;
+      border: 1px solid #354d7d;
+      color: #e5edf7;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.84rem;
+    }
+    .mode-switch:hover { background: #24365c; border-color: var(--pc); }
+
+    .notice {
+      background: rgba(56, 189, 248, 0.07);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.82rem;
+      color: #c7e2f7;
+      line-height: 1.45;
+    }
+    .notice-warn {
+      background: rgba(251, 191, 36, 0.08);
+      border-color: rgba(251, 191, 36, 0.3);
+      color: #fde68a;
+    }
+
+    /* Compact KPI strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 1024px) { .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 14px;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .kpi:hover { background: var(--card-hover); border-color: #3a5182; }
+    .kpi.active { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); }
+    .kpi-label {
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 1.55rem;
+      font-weight: 800;
+      margin-top: 3px;
+    }
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Technical metadata & live telemetry strip */
+    .tech-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 960px) { .tech-grid { grid-template-columns: 1fr; } }
+
+    .tech-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 16px;
+      font-size: 0.82rem;
+    }
+    .tech-box h3 {
+      margin: 0 0 8px;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .meta-kv {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px 14px;
+    }
+    .meta-kv div span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .meta-kv div strong {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .vendor-chip {
+      font-size: 0.75rem;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: #0d1629;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .vendor-chip:hover { border-color: var(--pc); color: #fff; }
+    .vendor-chip strong { color: var(--pc); font-family: var(--mono); margin-left: 4px; }
+
+    /* Controls */
+    .controls {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 185px;
+    }
+    .field label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    input[type="text"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 0.84rem;
+      font-family: var(--mono);
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--pc); }
+
+    .checkbox-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 4px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-wrap input { accent-color: var(--pc); }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+    }
+    button, .btn-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #1a2642;
+      color: var(--text);
+      transition: background 0.14s, border-color 0.14s;
+    }
+    button:hover, .btn-label:hover { background: #233357; border-color: #3a5285; }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .btn-purple {
+      background: rgba(139, 92, 246, 0.18);
+      border-color: rgba(167, 139, 250, 0.45);
+      color: #ddd6fe;
+    }
+
+    /* Table */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fpill {
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .fpill.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--pc);
+      color: #e0f2fe;
+    }
+    .search-box { min-width: 260px; flex: 1; max-width: 380px; }
+    .search-box input { width: 100%; font-family: var(--sans); }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    thead { background: #0d1629; border-bottom: 1px solid var(--border); }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(34, 48, 77, 0.5);
+      vertical-align: middle;
+    }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: var(--card-hover); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .mono { font-family: var(--mono); font-size: 0.79rem; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-computador { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge-celular { background: rgba(167, 139, 250, 0.16); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.4); }
+    .badge-infra { background: rgba(52, 211, 153, 0.15); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-outro { background: rgba(251, 191, 36, 0.15); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.35); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.7rem;
+      background: #0d1629;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin: 1px 3px 1px 0;
+    }
+    .tag-rand { background: rgba(167, 139, 250, 0.15); border-color: rgba(167, 139, 250, 0.4); color: #c4b5fd; }
+    .tag-port { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.3); color: #7dd3fc; font-family: var(--mono); }
+    .tag-dup { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.4); color: #fca5a5; }
+
+    .ws-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #091020;
+      border: 1px solid #26385e;
+      color: #93c5fd;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ws-chip:hover { border-color: var(--pc); color: #fff; }
+
+    .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
+    .hidden-input { display: none; }
+
+    /* Modal 2 (Modo TI: Inspetor Técnico) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.76);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid #304570;
+      border-radius: 14px;
+      max-width: 720px;
+      width: 100%;
+      padding: 20px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .modal h3 { margin: 0; font-size: 1.08rem; }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.83rem;
+    }
+    @media (max-width: 600px) { .detail-grid { grid-template-columns: 1fr 1fr; } }
+    .detail-item label {
+      display: block;
+      font-size: 0.69rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .reasons-list {
+      margin: 6px 0 14px;
+      padding-left: 18px;
+      color: #d6e2f5;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+    .code-box {
+      background: #080f1e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-family: var(--mono);
+      font-size: 0.77rem;
+      color: #bae6fd;
+      word-break: break-all;
+      margin: 5px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #172542;
+      border: 1px solid var(--pc);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 9px;
+      font-size: 0.83rem;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="brand-tag">MODO TI</span>
+        <div>
+          <h1>Campus Radar — Painel Técnico</h1>
+          <p>Inventário L2/L3 completo, OUI Wireshark (58k), portas, TTL, .PCAP passivo e filtros tshark</p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="pill"><span id="statusDot" class="dot"></span><span id="statusText">Pronto</span></div>
+        <div class="pill" id="liveRatePill" title="Telemetria ao vivo da interface">RX/TX: —</div>
+        <a class="mode-switch" href="index.html">← Modo Leigo</a>
+      </div>
+    </header>
+
+    <div class="notice">
+      <strong>Nota técnica:</strong> Execute varreduras ativas apenas na VLAN/sub-rede autorizada ou utilize <strong>Analisar .PCAP</strong> para inventário 100% passivo via <code>./bin/tshark</code>. Celulares Android/iOS com <em>MAC Randomization</em> recebem a tag <code>LAA</code>; IPs compartilhando o mesmo MAC recebem a tag <code>MAC Dup</code>.
+    </div>
+    <div class="notice notice-warn" id="warningBanner" style="display:none;"></div>
+
+    <!-- Contadores compactos -->
+    <section class="kpi-strip">
+      <div class="kpi active" data-filter="all">
+        <div class="kpi-label">Dispositivos Únicos</div>
+        <div class="kpi-val" id="kpiTotal">0</div>
+        <div class="kpi-sub" id="kpiIpsSub">0 IPs observados</div>
+      </div>
+      <div class="kpi" data-filter="computador">
+        <div class="kpi-label">Computadores</div>
+        <div class="kpi-val" id="kpiPc" style="color:var(--pc)">0</div>
+        <div class="kpi-sub" id="kpiPcSub">0% do total</div>
+      </div>
+      <div class="kpi" data-filter="celular">
+        <div class="kpi-label">Celulares</div>
+        <div class="kpi-val" id="kpiMobile" style="color:var(--mobile)">0</div>
+        <div class="kpi-sub" id="kpiMobileSub">0% do total</div>
+      </div>
+      <div class="kpi" data-filter="infra">
+        <div class="kpi-label">Infraestrutura</div>
+        <div class="kpi-val" id="kpiInfra" style="color:var(--infra)">0</div>
+        <div class="kpi-sub">Gateways, APs, impressoras</div>
+      </div>
+      <div class="kpi" data-filter="outro">
+        <div class="kpi-label">Outros / IoT</div>
+        <div class="kpi-val" id="kpiOther" style="color:var(--other)">0</div>
+        <div class="kpi-sub">Baixa confiança</div>
+      </div>
+      <div class="kpi" data-filter="random">
+        <div class="kpi-label">MAC Aleatório (LAA)</div>
+        <div class="kpi-val" id="kpiRand" style="color:#c4b5fd">0</div>
+        <div class="kpi-sub">Privacidade Wi-Fi</div>
+      </div>
+    </section>
+
+    <!-- Bloco extra de informações técnicas para TI -->
+    <section class="tech-grid">
+      <div class="tech-box">
+        <h3>
+          <span>Contexto da Coleta & Telemetria</span>
+          <span class="mono" id="liveTsharkBadge" style="color:#7dd3fc;">—</span>
+        </h3>
+        <div class="meta-kv">
+          <div><span>Modo</span><strong id="metaMode">—</strong></div>
+          <div><span>Alvo / Arquivo</span><strong id="metaTarget">—</strong></div>
+          <div><span>Interface</span><strong id="metaIface">—</strong></div>
+          <div><span>Hosts / Pacotes</span><strong id="metaVolume">—</strong></div>
+          <div><span>Última Coleta</span><strong id="metaTime">—</strong></div>
+          <div><span>Conexões Ativas (ss)</span><strong id="metaConns">—</strong></div>
+        </div>
+      </div>
+
+      <div class="tech-box">
+        <h3>
+          <span>Fabricantes OUI Detectados (clique para filtrar)</span>
+          <span class="mono" id="vendorCountBadge">0</span>
+        </h3>
+        <div class="chip-list" id="vendorChips">
+          <span style="color:var(--muted)">Aguardando dados...</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="field">
+        <label for="ifaceSelect">Interface / Sub-rede</label>
+        <select id="ifaceSelect">
+          <option value="auto">Auto-detectar sub-rede local</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="cidrInput">CIDR Manual</label>
+        <input id="cidrInput" type="text" placeholder="ex: 10.20.0.0/22" />
+      </div>
+
+      <label class="checkbox-wrap">
+        <input type="checkbox" id="probePorts" checked />
+        Checar portas (22/80/443/445/3389/62078/5555/9100)
+      </label>
+
+      <label class="checkbox-wrap">
+        <input type="checkbox" id="deepMobile" checked />
+        Descoberta mDNS / SSDP / ARP-wake
+      </label>
+
+      <div class="btn-group">
+        <button id="btnScan" class="btn-primary">🔍 Vasculhar Rede</button>
+        <label class="btn-label btn-purple" for="pcapUpload">🦈 Analisar .PCAP</label>
+        <input id="pcapUpload" class="hidden-input" type="file" accept=".pcap,.pcapng,.cap" />
+        <button id="btnDemo">🎓 Exemplo</button>
+        <label class="btn-label" for="jsonUpload">📂 JSON</label>
+        <input id="jsonUpload" class="hidden-input" type="file" accept=".json" />
+        <button id="btnCsv">⬇️ CSV</button>
+        <button id="btnJson">⬇️ JSON</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="table-toolbar">
+        <div class="filter-pills">
+          <button class="fpill active" data-filter="all">Todos (<span id="shownCount">0</span>)</button>
+          <button class="fpill" data-filter="computador">💻 Computadores</button>
+          <button class="fpill" data-filter="celular">📱 Celulares</button>
+          <button class="fpill" data-filter="infra">🌐 Infra</button>
+          <button class="fpill" data-filter="outro">❓ Outros</button>
+          <button class="fpill" data-filter="random">🔀 MAC Aleatório</button>
+        </div>
+
+        <div class="search-box">
+          <input id="searchInput" type="text" placeholder="Buscar IP, MAC, fabricante OUI, hostname, porta, fonte..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>IP</th>
+              <th>MAC</th>
+              <th>Fabricante (OUI)</th>
+              <th>Hostname / Serviços</th>
+              <th>Portas</th>
+              <th>TTL / Tráfego</th>
+              <th>Fonte</th>
+              <th>Confiança</th>
+              <th>Filtro Wireshark</th>
+            </tr>
+          </thead>
+          <tbody id="deviceTbody">
+            <tr><td colspan="10" class="empty">Execute uma varredura, envie um arquivo <strong>.pcap/.pcapng</strong> ou clique em <strong>Exemplo</strong>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal 2: Inspetor Técnico (Wireshark / tshark) -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="modalTitle">Inspetor de Dispositivo</h3>
+        <button id="modalClose">✕ Fechar</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CAT_META = {
+      computador: { label: "Computador", icon: "💻" },
+      celular: { label: "Celular / Tablet", icon: "📱" },
+      infra: { label: "Infraestrutura", icon: "🌐" },
+      outro: { label: "Outro", icon: "❓" }
+    };
+
+    const state = {
+      data: null,
+      filter: "all",
+      search: "",
+      apiAvailable: location.protocol.startsWith("http")
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function fmtBytes(b) {
+      if (!b && b !== 0) return "—";
+      if (b < 1024) return `${b} B`;
+      if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / 1048576).toFixed(2)} MB`;
+    }
+
+    function showToast(msg) {
+      const t = el("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => t.classList.remove("show"), 2500);
+    }
+
+    function setStatus(text, mode = "ok") {
+      el("statusText").textContent = text;
+      el("statusDot").className = "dot" + (mode === "busy" ? " busy" : mode === "warn" ? " warn" : "");
+    }
+
+    function copyText(text, label = "Copiado!") {
+      if (!text) return;
+      navigator.clipboard?.writeText(text).then(() => showToast(label)).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(label);
+      });
+    }
+
+    async function loadInterfaces() {
+      if (!state.apiAvailable) {
+        setStatus("Modo arquivo (use ./bin/campus-radar ou importe JSON)", "warn");
+        return;
+      }
+      try {
+        const res = await fetch("/api/interfaces");
+        const json = await res.json();
+        const sel = el("ifaceSelect");
+        sel.innerHTML = '<option value="auto">Auto-detectar sub-rede local</option>';
+        for (const i of json.interfaces || []) {
+          const opt = document.createElement("option");
+          opt.value = i.cidr;
+          opt.textContent = `${i.interface} — ${i.cidr} (IP: ${i.ip}, GW: ${i.gateway || "—"}, ${i.host_count} hosts)`;
+          sel.appendChild(opt);
+        }
+      } catch (_) {
+        state.apiAvailable = false;
+        setStatus("Servidor local indisponível", "warn");
+      }
+    }
+
+    async function loadLatest() {
+      if (!state.apiAvailable) return;
+      try {
+        const res = await fetch("/api/results");
+        const json = await res.json();
+        if (!json.empty && json.summary) renderAll(json);
+      } catch (_) {}
+    }
+
+    function startLiveTelemetry() {
+      if (!state.apiAvailable || typeof EventSource === "undefined") return;
+      try {
+        const es = new EventSource("/api/stream");
+        es.onmessage = (ev) => {
+          try {
+            const snap = JSON.parse(ev.data);
+            const lat = snap.latest || {};
+            el("liveRatePill").textContent = `RX ${lat.rx_kbps ?? 0} KB/s • TX ${lat.tx_kbps ?? 0} KB/s`;
+            el("liveTsharkBadge").textContent = snap.tshark_active
+              ? `tshark ao vivo (${snap.total_captured_packets || 0} pkts)`
+              : (snap.interface ? `Interface ${snap.interface} (telemetria kernel)` : "Monitor local");
+            el("metaConns").textContent = String((snap.connections || []).length);
+          } catch (_) {}
+        };
+      } catch (_) {}
+    }
+
+    async function runScan() {
+      if (!state.apiAvailable) return showToast("Inicie ./bin/campus-radar para vasculhar a rede.");
+      const cidr = el("cidrInput").value.trim() || el("ifaceSelect").value || "auto";
+      const probe_ports = el("probePorts").checked;
+      const deep_mobile = el("deepMobile").checked;
+      el("btnScan").disabled = true;
+      setStatus(`Vasculhando ${cidr}...`, "busy");
+      try {
+        const res = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cidr, probe_ports, deep_mobile })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Erro na varredura");
+        renderAll(json);
+        setStatus(`Concluído (${json.summary.total} IPs)`);
+      } catch (err) {
+        setStatus("Erro", "warn");
+        showToast(err.message);
+      } finally {
+        el("btnScan").disabled = false;
+      }
+    }
+
+    async function uploadPcap(file) {
+      if (!file) return;
+      if (!state.apiAvailable) return showToast("Inicie ./bin/campus-radar para analisar .pcap.");
+      setStatus(`Analisando ${file.name} via tshark...`, "busy");
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch("/api/analyze-pcap", { method: "POST", body: fd });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Falha ao analisar PCAP");
+        renderAll(json);
+        setStatus(`PCAP analisado (${json.summary.total} hosts)`);
+        showToast(`PCAP analisado: ${json.summary.total} dispositivos.`);
+      } catch (err) {
+        setStatus("Erro no PCAP", "warn");
+        showToast(err.message);
+      }
+    }
+
+    async function loadDemo() {
+      if (!state.apiAvailable) return showToast("Inicie ./bin/campus-radar para carregar o exemplo.");
+      setStatus("Carregando exemplo...", "busy");
+      const res = await fetch("/api/demo");
+      renderAll(await res.json());
+      setStatus("Exemplo carregado");
+    }
+
+    function renderAll(data) {
+      state.data = data;
+      const s = data.summary || {};
+      const m = data.meta || {};
+      const totalUnique = s.unique_devices ?? s.total ?? 0;
+      const pcs = s.computadores_unicos ?? s.computadores ?? 0;
+      const mobiles = s.celulares_unicos ?? s.celulares ?? 0;
+      const pct = (n) => (totalUnique > 0 ? Math.round((n / totalUnique) * 100) : 0);
+
+      el("kpiTotal").textContent = totalUnique;
+      el("kpiIpsSub").textContent = `${s.total || 0} IPs observados`;
+      el("kpiPc").textContent = pcs;
+      el("kpiPcSub").textContent = `${pct(pcs)}% dos únicos`;
+      el("kpiMobile").textContent = mobiles;
+      el("kpiMobileSub").textContent = `${pct(mobiles)}% dos únicos`;
+      el("kpiInfra").textContent = s.infraestrutura || 0;
+      el("kpiOther").textContent = s.outros || 0;
+      el("kpiRand").textContent = s.mac_aleatorios || 0;
+
+      const modeLabels = {
+        active_scan: "Varredura Ativa",
+        pcap_passive: "Análise Passiva (PCAP)",
+        demo: "Simulação Campus"
+      };
+      el("metaMode").textContent = modeLabels[m.mode] || m.mode || "—";
+      el("metaTarget").textContent = m.cidr || m.pcap_file || "—";
+      el("metaIface").textContent = m.interface || "—";
+      el("metaVolume").textContent = m.total_packets != null
+        ? `${m.total_packets} pacotes`
+        : (m.hosts_scanned != null ? `${m.hosts_scanned} IPs testados` : "—");
+      el("metaTime").textContent = m.timestamp ? new Date(m.timestamp).toLocaleString("pt-BR") : "—";
+
+      if (m.warning) {
+        el("warningBanner").style.display = "block";
+        el("warningBanner").innerHTML = `<strong>Aviso:</strong> ${esc(m.warning)}`;
+      } else {
+        el("warningBanner").style.display = "none";
+      }
+
+      const vendors = s.top_vendors || [];
+      el("vendorCountBadge").textContent = `${vendors.length} top`;
+      el("vendorChips").innerHTML = vendors.length
+        ? vendors.map((v) => `<span class="vendor-chip" data-vendor="${esc(v.vendor)}">${esc(v.vendor)}<strong>${v.count}</strong></span>`).join("")
+        : '<span style="color:var(--muted)">Sem fabricantes detectados.</span>';
+
+      el("vendorChips").querySelectorAll(".vendor-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          el("searchInput").value = chip.dataset.vendor;
+          state.search = chip.dataset.vendor.toLowerCase();
+          setFilter("all");
+        });
+      });
+
+      renderTable();
+    }
+
+    function setFilter(f) {
+      state.filter = f;
+      document.querySelectorAll(".fpill, .kpi").forEach((n) => n.classList.toggle("active", n.dataset.filter === f));
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = el("deviceTbody");
+      const devices = state.data?.devices || [];
+      const q = state.search.trim().toLowerCase();
+
+      const filtered = devices.filter((d) => {
+        if (state.filter === "random") {
+          if (!d.mac_randomized) return false;
+        } else if (state.filter !== "all" && d.category !== state.filter) {
+          return false;
+        }
+        if (!q) return true;
+        return [
+          d.ip, d.mac, d.vendor_short, d.vendor_full, d.source,
+          ...(d.hostnames || []), ...(d.services || []), ...(d.open_ports || []).map(String)
+        ].join(" ").toLowerCase().includes(q);
+      });
+
+      el("shownCount").textContent = filtered.length;
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="10" class="empty">Nenhum dispositivo corresponde ao filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((d, i) => {
+        const meta = CAT_META[d.category] || CAT_META.outro;
+        const hosts = (d.hostnames || []).map((h) => `<span class="tag">${esc(h)}</span>`).join("");
+        const svcs = (d.services || []).slice(0, 3).map((s) => `<span class="tag">${esc(s)}</span>`).join("");
+        const ports = (d.open_ports || []).map((p) => `<span class="tag tag-port">${esc(p)}</span>`).join("");
+        const randTag = d.mac_randomized ? '<span class="tag tag-rand">LAA</span>' : "";
+        const gwTag = d.is_gateway ? '<span class="tag" style="color:#6ee7b7">GW</span>' : "";
+        const dupTag = (d.duplicate_mac_ips && d.duplicate_mac_ips.length)
+          ? `<span class="tag tag-dup" title="Mesmo MAC visto em: ${esc(d.duplicate_mac_ips.join(', '))}">MAC Dup</span>`
+          : "";
+        const traffic = [
+          d.ttl ? `TTL=${d.ttl}` : "",
+          d.packets != null ? `${d.packets} pkts (${fmtBytes(d.bytes)})` : ""
+        ].filter(Boolean).join(" • ") || "—";
+
+        return `
+          <tr data-idx="${i}">
+            <td><span class="badge badge-${esc(d.category)}">${meta.icon} ${meta.label}</span></td>
+            <td class="mono">${esc(d.ip || "—")} ${gwTag}</td>
+            <td class="mono">${esc(d.mac || "—")} ${randTag}${dupTag}</td>
+            <td title="${esc(d.vendor_full || "")}">${esc(d.vendor_short || "Desconhecido")}</td>
+            <td>${hosts}${svcs || (!hosts ? '<span style="color:var(--muted)">—</span>' : '')}</td>
+            <td>${ports || '<span style="color:var(--muted)">—</span>'}</td>
+            <td class="mono">${esc(traffic)}</td>
+            <td class="mono">${esc(d.source || "—")}</td>
+            <td class="mono">${d.confidence || 0}%</td>
+            <td>${d.wireshark_filter ? `<span class="ws-chip" data-copy="${esc(d.wireshark_filter)}">📋 ${esc(d.wireshark_filter)}</span>` : "—"}</td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll(".ws-chip").forEach((chip) => {
+        chip.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          copyText(chip.dataset.copy, "Filtro Wireshark copiado!");
+        });
+      });
+
+      tbody.querySelectorAll("tr[data-idx]").forEach((tr) => {
+        tr.addEventListener("click", () => openTechModal(filtered[Number(tr.dataset.idx)]));
+      });
+    }
+
+    function openTechModal(d) {
+      if (!d) return;
+      const meta = CAT_META[d.category] || CAT_META.outro;
+      const tsharkCmd = d.wireshark_filter
+        ? `./bin/tshark -n -r captura.pcapng -Y '${d.wireshark_filter}'`
+        : "";
+
+      el("modalTitle").innerHTML = `${meta.icon} ${esc(d.ip || d.mac)} — <span class="badge badge-${esc(d.category)}">${meta.label}</span>`;
+      el("modalBody").innerHTML = `
+        <div class="detail-grid">
+          <div class="detail-item"><label>IP</label><div class="mono">${esc(d.ip || "—")}</div></div>
+          <div class="detail-item"><label>MAC</label><div class="mono">${esc(d.mac || "—")} ${d.mac_randomized ? "(Aleatório / LAA)" : ""}</div></div>
+          <div class="detail-item"><label>Fabricante OUI</label><div>${esc(d.vendor_full || d.vendor_short || "Desconhecido")}</div></div>
+          <div class="detail-item"><label>Confiança / Pontuação</label><div class="mono">${d.confidence || 0}% (${esc(JSON.stringify(d.scores || {}))})</div></div>
+          <div class="detail-item"><label>TTL / Origem</label><div class="mono">${d.ttl || "—"} • ${esc(d.source || "—")}</div></div>
+          <div class="detail-item"><label>Tráfego</label><div class="mono">${d.packets != null ? `${d.packets} pkts / ${fmtBytes(d.bytes)}` : "—"}</div></div>
+          <div class="detail-item"><label>Hostnames</label><div>${(d.hostnames || []).length ? esc(d.hostnames.join(", ")) : "—"}</div></div>
+          <div class="detail-item"><label>Portas Abertas</label><div class="mono">${(d.open_ports || []).length ? esc(d.open_ports.join(", ")) : "—"}</div></div>
+          <div class="detail-item"><label>Serviços / mDNS</label><div>${(d.services || []).length ? esc(d.services.join(", ")) : "—"}</div></div>
+        </div>
+
+        ${(d.duplicate_mac_ips && d.duplicate_mac_ips.length) ? `
+          <div class="notice notice-warn" style="margin-bottom:12px;">
+            <strong>MAC compartilhado:</strong> Este endereço MAC também aparece nos IPs: <code>${esc(d.duplicate_mac_ips.join(", "))}</code>
+          </div>
+        ` : ""}
+
+        <label style="font-size:0.72rem;text-transform:uppercase;color:var(--muted);font-weight:700;">Evidências da Classificação</label>
+        <ul class="reasons-list">
+          ${(d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("")}
+        </ul>
+
+        ${(d.dhcp_vendor_classes && d.dhcp_vendor_classes.length) ? `
+          <label style="font-size:0.72rem;text-transform:uppercase;color:var(--muted);font-weight:700;">DHCP Vendor Class (Option 60)</label>
+          <div class="code-box"><span>${esc(d.dhcp_vendor_classes.join(" | "))}</span></div>
+        ` : ""}
+
+        ${(d.user_agents && d.user_agents.length) ? `
+          <label style="font-size:0.72rem;text-transform:uppercase;color:var(--muted);font-weight:700;">HTTP User-Agent</label>
+          <div class="code-box"><span>${esc(d.user_agents.join(" | "))}</span></div>
+        ` : ""}
+
+        ${d.wireshark_filter ? `
+          <label style="font-size:0.72rem;text-transform:uppercase;color:var(--muted);font-weight:700;">Filtro de Exibição Wireshark</label>
+          <div class="code-box">
+            <span>${esc(d.wireshark_filter)}</span>
+            <button onclick="copyText('${esc(d.wireshark_filter)}', 'Filtro copiado!')">Copiar</button>
+          </div>
+          <label style="font-size:0.72rem;text-transform:uppercase;color:var(--muted);font-weight:700;">Comando tshark equivalente</label>
+          <div class="code-box">
+            <span>${esc(tsharkCmd)}</span>
+            <button onclick="copyText(\`${esc(tsharkCmd)}\`, 'Comando tshark copiado!')">Copiar</button>
+          </div>
+        ` : ""}
+      `;
+      el("modalBackdrop").classList.add("open");
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportCsv() {
+      if (!state.data?.devices?.length) return showToast("Sem dados para exportar.");
+      const head = ["Categoria", "Confianca(%)", "IP", "MAC", "MAC_Aleatorio", "Fabricante_OUI", "Hostnames", "Portas", "Servicos", "TTL", "Fonte", "Evidencias", "Filtro_Wireshark"];
+      const rows = state.data.devices.map((d) => [
+        d.category, d.confidence, d.ip, d.mac, d.mac_randomized ? "Sim" : "Nao",
+        d.vendor_full || d.vendor_short, (d.hostnames || []).join("; "),
+        (d.open_ports || []).join("; "), (d.services || []).join("; "),
+        d.ttl ?? "", d.source ?? "", (d.reasons || []).join(" | "), d.wireshark_filter
+      ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+      downloadFile("\uFEFF" + [head.join(","), ...rows].join("\n"), "inventario_rede.csv", "text/csv;charset=utf-8");
+    }
+
+    function exportJson() {
+      if (!state.data) return showToast("Sem dados para exportar.");
+      downloadFile(JSON.stringify(state.data, null, 2), "scan_results.json", "application/json;charset=utf-8");
+    }
+
+    el("btnScan").addEventListener("click", runScan);
+    el("btnDemo").addEventListener("click", loadDemo);
+    el("btnCsv").addEventListener("click", exportCsv);
+    el("btnJson").addEventListener("click", exportJson);
+
+    el("pcapUpload").addEventListener("change", (ev) => {
+      if (ev.target.files?.[0]) uploadPcap(ev.target.files[0]);
+      ev.target.value = "";
+    });
+
+    el("jsonUpload").addEventListener("change", (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(String(r.result));
+          if (!parsed.devices || !parsed.summary) throw new Error("JSON inválido");
+          renderAll(parsed);
+          setStatus(`JSON importado (${f.name})`);
+        } catch (err) {
+          showToast(err.message);
+        }
+      };
+      r.readAsText(f);
+      ev.target.value = "";
+    });
+
+    el("searchInput").addEventListener("input", (ev) => {
+      state.search = ev.target.value;
+      renderTable();
+    });
+
+    document.querySelectorAll(".fpill, .kpi").forEach((n) => {
+      n.addEventListener("click", () => setFilter(n.dataset.filter));
+    });
+
+    el("modalClose").addEventListener("click", () => el("modalBackdrop").classList.remove("open"));
+    el("modalBackdrop").addEventListener("click", (ev) => {
+      if (ev.target === el("modalBackdrop")) el("modalBackdrop").classList.remove("open");
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") el("modalBackdrop").classList.remove("open");
+    });
+
+    loadInterfaces();
+    loadLatest();
+    startLiveTelemetry();
+  </script>
+</body>
+</html>

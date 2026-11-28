@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aparelhos na Rede — Modo Simples</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5fb;
+      --border: #e2e8f4;
+      --text: #162033;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --pc-bg: #eff6ff;
+      --pc-fg: #1d4ed8;
+      --mobile-bg: #f5f3ff;
+      --mobile-fg: #6d28d9;
+      --other-bg: #ecfdf5;
+      --other-fg: #047857;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      --sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+    }
+
+    /* Header limpo */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .mode-switch:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+    }
+
+    /* Barra de ação única e limpa */
+    .action-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .action-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10b981;
+      flex-shrink: 0;
+    }
+    .dot.busy { background: #2563eb; animation: pulse 1s infinite; }
+    .dot.warn { background: #f59e0b; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 11px;
+      padding: 11px 20px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.08s;
+    }
+    .btn-main:hover { background: var(--primary-hover); }
+    .btn-main:active { transform: translateY(1px); }
+    .btn-main:disabled { opacity: 0.6; cursor: wait; }
+
+    .link-subtle {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      padding: 6px 4px;
+    }
+    .link-subtle:hover { color: var(--primary); }
+
+    /* 3 Cartões de contagem */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 680px) { .cards { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .card:hover { transform: translateY(-2px); border-color: #bfd0ea; }
+    .card.active { border-color: var(--primary); }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .card-num {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 6px 0 2px;
+      line-height: 1;
+    }
+    .card-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Painel da grade de quadradinhos */
+    .grid-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .fbtn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .fbtn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* Chave Mostrar IPs */
+    .ip-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      transition: background 0.18s;
+      flex-shrink: 0;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      transition: transform 0.18s;
+    }
+    .ip-toggle input { display: none; }
+    .ip-toggle input:checked + .switch { background: var(--primary); }
+    .ip-toggle input:checked + .switch::after { transform: translateX(16px); }
+
+    /* Grade de quadradinhos (tiles) */
+    .tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 12px;
+    }
+    .tile {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 10px;
+      background: #fcfdff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      min-height: 118px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+    .tile:hover {
+      transform: translateY(-2px);
+      border-color: #93c5fd;
+      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.08);
+    }
+    .tile.tile-computador { background: var(--pc-bg); border-color: #dbeafe; }
+    .tile.tile-celular { background: var(--mobile-bg); border-color: #ede9fe; }
+    .tile.tile-infra, .tile.tile-outro { background: var(--other-bg); border-color: #d1fae5; }
+
+    .tile-icon {
+      font-size: 1.85rem;
+      line-height: 1;
+    }
+    .tile-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tile-brand {
+      font-size: 0.72rem;
+      color: var(--muted);
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tile-ip {
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 6px;
+      color: var(--text);
+    }
+
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    /* Modal 1 (Modo Leigo) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 18px;
+      max-width: 440px;
+      width: 100%;
+      padding: 22px 24px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .modal-head h3 {
+      margin: 0;
+      font-size: 1.08rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-close {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .info-box {
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .info-row span:first-child { color: var(--muted); }
+    .info-row strong { text-align: right; }
+    .explain-box {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .btn-secondary {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #172033;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">📶</div>
+        <div>
+          <h1>Aparelhos na Rede</h1>
+          <p>Cada quadradinho representa um aparelho conectado agora</p>
+        </div>
+      </div>
+
+      <a class="mode-switch" href="ti.html">🛠️ Modo TI →</a>
+    </header>
+
+    <section class="action-bar">
+      <div class="action-status">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Pronto para verificar a rede.</span>
+      </div>
+
+      <div class="action-buttons">
+        <button id="btnDemo" class="link-subtle">Ver exemplo</button>
+        <button id="btnScan" class="btn-main">🔍 Verificar rede agora</button>
+      </div>
+    </section>
+
+    <section class="cards">
+      <div class="card active" data-filter="all">
+        <div class="card-top"><span>Total conectado</span><span>📡</span></div>
+        <div class="card-num" id="numTotal">0</div>
+        <div class="card-sub" id="subTotal">Aparelhos na rede</div>
+      </div>
+
+      <div class="card" data-filter="computador">
+        <div class="card-top"><span>Computadores</span><span>💻</span></div>
+        <div class="card-num" id="numPc" style="color:var(--pc-fg)">0</div>
+        <div class="card-sub" id="subPc">Notebooks e PCs</div>
+      </div>
+
+      <div class="card" data-filter="celular">
+        <div class="card-top"><span>Celulares</span><span>📱</span></div>
+        <div class="card-num" id="numMobile" style="color:var(--mobile-fg)">0</div>
+        <div class="card-sub" id="subMobile">Smartphones e tablets</div>
+      </div>
+    </section>
+
+    <section class="grid-panel">
+      <div class="toolbar">
+        <div class="filters">
+          <button class="fbtn active" data-filter="all">Todos (<span id="cntAll">0</span>)</button>
+          <button class="fbtn" data-filter="computador">💻 Computadores (<span id="cntPc">0</span>)</button>
+          <button class="fbtn" data-filter="celular">📱 Celulares (<span id="cntMobile">0</span>)</button>
+          <button class="fbtn" data-filter="outros">🌐 Outros (<span id="cntOutros">0</span>)</button>
+        </div>
+
+        <label class="ip-toggle" title="Exibir ou ocultar o número IP dentro de cada quadradinho">
+          <input type="checkbox" id="toggleIp" />
+          <span class="switch"></span>
+          <span>Mostrar IPs</span>
+        </label>
+      </div>
+
+      <div class="tiles-grid" id="tilesGrid">
+        <div class="empty">
+          Clique em <strong>Verificar rede agora</strong> ou em <strong>Ver exemplo</strong> para ver os quadradinhos dos aparelhos.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal 1: Detalhes simples do aparelho (Modo Leigo) -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="modalTitle">Aparelho</h3>
+        <button class="btn-close" id="modalClose">Fechar</button>
+      </div>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      data: null,
+      filter: "all",
+      showIps: false,
+      apiAvailable: location.protocol.startsWith("http")
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function showToast(msg) {
+      const t = el("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => t.classList.remove("show"), 2500);
+    }
+
+    function setStatus(msg, kind = "ok") {
+      el("statusText").textContent = msg;
+      el("statusDot").className = "dot" + (kind === "busy" ? " busy" : kind === "warn" ? " warn" : "");
+    }
+
+    function friendlyType(cat) {
+      if (cat === "computador") return { label: "Computador", icon: "💻" };
+      if (cat === "celular") return { label: "Celular", icon: "📱" };
+      if (cat === "infra") return { label: "Rede / Impressora", icon: "🌐" };
+      return { label: "Outro", icon: "🔌" };
+    }
+
+    function shortTileName(d) {
+      const host = (d.hostnames && d.hostnames[0]) ? d.hostnames[0].replace(/\.local$/i, "") : "";
+      if (host) return host;
+      if (d.mac_randomized) return "Celular (Wi-Fi)";
+      if (d.vendor_short && d.vendor_short !== "Desconhecido") return d.vendor_short;
+      return friendlyType(d.category).label;
+    }
+
+    function shortTileBrand(d) {
+      if (d.mac_randomized) return "Wi-Fi privado";
+      if (d.vendor_short && d.vendor_short !== "Desconhecido") return d.vendor_short;
+      return friendlyType(d.category).label;
+    }
+
+    function render(data) {
+      state.data = data;
+      const s = data.summary || {};
+      const total = s.unique_devices ?? s.total ?? 0;
+      const pcs = s.computadores_unicos ?? s.computadores ?? 0;
+      const mobiles = s.celulares_unicos ?? s.celulares ?? 0;
+      const others = (s.infraestrutura || 0) + (s.outros || 0);
+
+      el("numTotal").textContent = total;
+      el("numPc").textContent = pcs;
+      el("numMobile").textContent = mobiles;
+
+      el("subTotal").textContent = others > 0 ? `+ ${others} de rede/outros` : "Aparelhos na rede";
+      el("subPc").textContent = total ? `${Math.round((pcs / total) * 100)}% do total` : "Notebooks e PCs";
+      el("subMobile").textContent = total ? `${Math.round((mobiles / total) * 100)}% do total` : "Smartphones e tablets";
+
+      el("cntAll").textContent = total;
+      el("cntPc").textContent = pcs;
+      el("cntMobile").textContent = mobiles;
+      el("cntOutros").textContent = others;
+
+      const m = data.meta || {};
+      if (m.mode === "demo") {
+        setStatus("Exemplo de faculdade carregado. Clique em 'Verificar rede agora' para ler sua rede real.", "warn");
+      } else if (m.timestamp) {
+        const when = new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        setStatus(`Atualizado às ${when} (${m.pcap_file || m.cidr || "rede local"}).`);
+      }
+
+      renderTiles();
+    }
+
+    function setFilter(f) {
+      state.filter = f;
+      document.querySelectorAll(".fbtn, .card").forEach((n) => n.classList.toggle("active", n.dataset.filter === f));
+      renderTiles();
+    }
+
+    function renderTiles() {
+      const grid = el("tilesGrid");
+      const devices = state.data?.devices || [];
+      const filtered = devices.filter((d) => {
+        if (state.filter === "all") return true;
+        if (state.filter === "outros") return d.category === "infra" || d.category === "outro";
+        return d.category === state.filter;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="empty">Nenhum aparelho nesta categoria.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((d, i) => {
+        const t = friendlyType(d.category);
+        const ipLine = state.showIps && d.ip ? `<div class="tile-ip">${esc(d.ip)}</div>` : "";
+        return `
+          <div class="tile tile-${esc(d.category)}" data-idx="${i}" title="Clique para ver detalhes">
+            <div class="tile-icon">${t.icon}</div>
+            <div class="tile-name">${esc(shortTileName(d))}</div>
+            <div class="tile-brand">${esc(shortTileBrand(d))}</div>
+            ${ipLine}
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".tile").forEach((tile) => {
+        tile.addEventListener("click", () => openSimpleModal(filtered[Number(tile.dataset.idx)]));
+      });
+    }
+
+    function openSimpleModal(d) {
+      if (!d) return;
+      const t = friendlyType(d.category);
+      el("modalTitle").innerHTML = `<span>${t.icon}</span> <span>${esc(shortTileName(d))}</span>`;
+
+      const brandText = d.mac_randomized
+        ? "Privacidade Wi-Fi ativada (comum em celulares Android e iPhone)"
+        : (d.vendor_full || d.vendor_short || "Não identificada");
+
+      const simpleReason = d.category === "computador"
+        ? "Identificado como computador pelo fabricante da placa de rede, nome do aparelho ou serviços típicos de PC."
+        : d.category === "celular"
+        ? (d.mac_randomized
+          ? "Este aparelho usa endereço Wi-Fi aleatório de privacidade, um padrão típico de celulares modernos."
+          : "Identificado como celular ou tablet pela marca/fabricante ou nome anunciado na rede.")
+        : d.category === "infra"
+        ? "Equipamento da própria rede (roteador, ponto de acesso Wi-Fi ou impressora)."
+        : "Sem sinais suficientes para dizer com certeza se é computador ou celular.";
+
+      const ipVisibleInitially = state.showIps;
+      el("modalContent").innerHTML = `
+        <div class="info-box">
+          <div class="info-row"><span>Tipo</span><strong>${t.icon} ${esc(t.label)}</strong></div>
+          <div class="info-row"><span>Nome na rede</span><strong>${esc((d.hostnames && d.hostnames[0]) || "Sem nome anunciado")}</strong></div>
+          <div class="info-row"><span>Marca / Origem</span><strong>${esc(brandText)}</strong></div>
+          <div class="info-row" id="modalIpRow" style="${ipVisibleInitially ? "" : "display:none;"}">
+            <span>Endereço IP</span>
+            <strong style="font-family:var(--mono)">${esc(d.ip || "Não informado")}</strong>
+          </div>
+        </div>
+
+        <div class="explain-box">${esc(simpleReason)}</div>
+
+        <div class="modal-footer">
+          <button class="btn-secondary" id="btnRevealIp">${ipVisibleInitially ? "Ocultar IP" : "👁️ Mostrar IP deste aparelho"}</button>
+          <a class="link-subtle" href="ti.html" style="text-decoration:none;color:var(--primary);">Abrir Modo TI →</a>
+        </div>
+      `;
+
+      el("btnRevealIp").addEventListener("click", () => {
+        const row = el("modalIpRow");
+        const hidden = row.style.display === "none";
+        row.style.display = hidden ? "flex" : "none";
+        el("btnRevealIp").textContent = hidden ? "Ocultar IP" : "👁️ Mostrar IP deste aparelho";
+      });
+
+      el("modalBackdrop").classList.add("open");
+    }
+
+    async function runSimpleScan() {
+      if (!state.apiAvailable) return showToast("Inicie o servidor com ./bin/campus-radar.");
+      el("btnScan").disabled = true;
+      setStatus("Procurando aparelhos na rede... aguarde alguns segundos.", "busy");
+      try {
+        const res = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cidr: "auto", probe_ports: true, deep_mobile: true })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Falha ao verificar a rede.");
+        render(json);
+        showToast(`Encontrados ${json.summary.computadores_unicos ?? json.summary.computadores} PCs e ${json.summary.celulares_unicos ?? json.summary.celulares} celulares.`);
+      } catch (err) {
+        setStatus("Não foi possível verificar a rede agora.", "warn");
+        showToast(err.message);
+      } finally {
+        el("btnScan").disabled = false;
+      }
+    }
+
+    async function loadDemo() {
+      if (!state.apiAvailable) return showToast("Inicie o servidor com ./bin/campus-radar.");
+      setStatus("Carregando exemplo...", "busy");
+      try {
+        const res = await fetch("/api/demo");
+        render(await res.json());
+        showToast("Exemplo carregado!");
+      } catch (_) {
+        setStatus("Servidor local indisponível.", "warn");
+      }
+    }
+
+    async function init() {
+      if (!state.apiAvailable) {
+        setStatus("Modo arquivo: inicie ./bin/campus-radar para verificar a rede.", "warn");
+        return;
+      }
+      try {
+        const res = await fetch("/api/results");
+        const json = await res.json();
+        if (!json.empty && json.summary) render(json);
+      } catch (_) {
+        setStatus("Servidor local não encontrado.", "warn");
+      }
+    }
+
+    el("btnScan").addEventListener("click", runSimpleScan);
+    el("btnDemo").addEventListener("click", loadDemo);
+    el("toggleIp").addEventListener("change", (ev) => {
+      state.showIps = ev.target.checked;
+      renderTiles();
+      showToast(state.showIps ? "IPs exibidos nos quadradinhos." : "IPs ocultados.");
+    });
+
+    document.querySelectorAll(".fbtn, .card").forEach((node) => {
+      node.addEventListener("click", () => setFilter(node.dataset.filter));
+    });
+
+    el("modalClose").addEventListener("click", () => el("modalBackdrop").classList.remove("open"));
+    el("modalBackdrop").addEventListener("click", (ev) => {
+      if (ev.target === el("modalBackdrop")) el("modalBackdrop").classList.remove("open");
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") el("modalBackdrop").classList.remove("open");
+    });
+
+    init();
+  </script>
+</body>
+</html>
