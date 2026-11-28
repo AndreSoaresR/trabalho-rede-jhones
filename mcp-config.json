@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "wireshark": {
+      "command": "/home/andre/Área de trabalho/jhones/bin/wireshark-mcp",
+      "args": []
+    }
+  }
+}

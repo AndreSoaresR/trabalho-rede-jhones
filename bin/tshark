@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WS_ROOT="$BASE_DIR/wireshark-local/root"
+export LD_LIBRARY_PATH="$WS_ROOT/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export WIRESHARK_DATA_DIR="$WS_ROOT/usr/share/wireshark"
+export WIRESHARK_PLUGIN_DIR="$WS_ROOT/usr/lib/x86_64-linux-gnu/wireshark/plugins"
+export WIRESHARK_EXTCAP_DIR="$WS_ROOT/usr/lib/x86_64-linux-gnu/wireshark/extcap"
+export PATH="$BASE_DIR/bin:$PATH"
+exec "$WS_ROOT/usr/bin/tshark" "$@"

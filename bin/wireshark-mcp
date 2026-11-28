@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="$BASE_DIR/bin:$BASE_DIR/.venv/bin:$PATH"
+export WIRESHARK_MCP_TSHARK_PATH="$BASE_DIR/bin/tshark"
+export WIRESHARK_MCP_CAPINFOS_PATH="$BASE_DIR/bin/capinfos"
+export WIRESHARK_MCP_MERGECAP_PATH="$BASE_DIR/bin/mergecap"
+export WIRESHARK_MCP_EDITCAP_PATH="$BASE_DIR/bin/editcap"
+export WIRESHARK_MCP_DUMPCAP_PATH="$BASE_DIR/bin/dumpcap"
+export WIRESHARK_MCP_TEXT2PCAP_PATH="$BASE_DIR/bin/text2pcap"
+exec "$BASE_DIR/.venv/bin/wireshark-mcp" "$@"
