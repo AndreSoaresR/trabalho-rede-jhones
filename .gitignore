@@ -1,0 +1,12 @@
+# Ambientes e binários locais pesados (não versionar)
+.venv/
+wireshark-local/
+__pycache__/
+*.pyc
+*.pyo
+
+# Resultados temporários / dados locais de varredura
+scan_results.json
+*.pcap
+*.pcapng
+*.cap
